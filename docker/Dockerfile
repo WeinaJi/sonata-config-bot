@@ -22,7 +22,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 COPY pyproject.toml ./
-COPY *.py ./
+COPY *.py alembic.ini ./
+COPY alembic ./alembic
 RUN pip install --no-cache-dir ".[postgres]"
 
 # Download the local embedding model at build time so the container starts ready

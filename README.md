@@ -32,6 +32,7 @@ FontEnd (React + Vite)  ──►  FastAPI (api.py)  ──►  LangGraph + Goog
 | `api.py` | FastAPI server with session management and REST endpoints |
 | `auth.py` | GitHub OAuth login, session cookie, and the `get_current_user` dependency |
 | `db.py` | SQLAlchemy async models for PostgreSQL session persistence |
+| `alembic/` | Alembic migrations for the database schema (`alembic.ini` configures them) |
 | `static/index.html` | Browser UI — session sidebar, chat panel, JSON preview + download |
 
 ## Quick start
@@ -61,6 +62,32 @@ For PostgreSQL (optional):
 createdb sonata_config_bot
 export DATABASE_URL=postgresql+asyncpg://localhost/sonata_config_bot
 ```
+
+Use a database of its own: Alembic keeps its version in an `alembic_version` table, so
+sharing a database with another Alembic project breaks both.
+
+### Database migrations (Alembic)
+
+The schema is managed by [Alembic](https://alembic.sqlalchemy.org/). The server runs
+`alembic upgrade head` on startup, so a new database gets its tables automatically.
+Migrations live in `alembic/versions/`; they use the same `DATABASE_URL`.
+
+To change the schema:
+```bash
+# 1. edit the models in db.py, then generate a migration from the diff
+alembic revision --autogenerate -m "add users.email"
+# 2. read the generated file in alembic/versions/ and fix it if needed
+#    (renames show up as drop + add; data backfills must be written by hand)
+# 3. apply it (or just restart the server)
+alembic upgrade head
+```
+
+Other useful commands: `alembic current` (this database's version), `alembic history`,
+`alembic downgrade -1` (undo the last migration), `alembic check` (models and database in sync?),
+`alembic upgrade head --sql` (print the SQL instead of running it).
+
+A database created before Alembic was added already has the tables: mark it as up to date once
+with `alembic stamp head` (in Docker: `docker compose -f docker/docker-compose.yml run --rm app alembic stamp head`).
 
 ### Set up GitHub login
 

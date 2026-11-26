@@ -14,11 +14,15 @@ Tables:
 
 from __future__ import annotations
 
+import asyncio
 import json
 import uuid
 from datetime import UTC, datetime
+from pathlib import Path
 
-from sqlalchemy import BigInteger, Column, DateTime, ForeignKey, Index, String, Text, inspect, select, text
+from alembic import command as alembic_command
+from alembic.config import Config as AlembicConfig
+from sqlalchemy import BigInteger, Column, DateTime, ForeignKey, Index, String, Text, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, relationship
 
@@ -94,22 +98,18 @@ class Message(Base):
 
 
 async def init_db() -> None:
-    """Create tables if they don't exist, and add columns introduced since."""
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-        await conn.run_sync(_add_sessions_user_id)
+    """Bring the schema up to date by running the Alembic migrations (`alembic upgrade head`).
+
+    Schema changes go in migrations/versions/, never here — see the README.
+    """
+    # Run in a worker thread: migrations/env.py calls asyncio.run(), which can't
+    # be nested inside the app's already-running event loop.
+    await asyncio.to_thread(_upgrade_to_head)
 
 
-def _add_sessions_user_id(sync_conn) -> None:
-    """Lightweight migration: `create_all` never alters existing tables, so add the
-    owner column (and its index) to a `sessions` table created before auth existed.
-    Use Alembic for anything bigger than this."""
-    columns = {c["name"] for c in inspect(sync_conn).get_columns("sessions")}
-    if "user_id" not in columns:
-        sync_conn.execute(text("ALTER TABLE sessions ADD COLUMN user_id VARCHAR(36) REFERENCES users(id)"))
-    sync_conn.execute(
-        text("CREATE INDEX IF NOT EXISTS ix_sessions_user_created ON sessions (user_id, created_at)"),
-    )
+def _upgrade_to_head() -> None:
+    cfg = AlembicConfig(str(Path(__file__).parent / "alembic.ini"))
+    alembic_command.upgrade(cfg, "head")
 
 
 async def get_user(user_id: str) -> User | None:
