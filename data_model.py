@@ -170,9 +170,13 @@ class Modification(BaseModel):
         has_node_set = self.node_set is not None
         has_compartment_set = self.compartment_set is not None
         if not has_node_set and not has_compartment_set:
-            raise ValueError("Either 'node_set' or 'compartment_set' must be provided in a modification.")
+            raise ValueError(
+                "Either 'node_set' or 'compartment_set' must be provided in a modification."
+            )
         if has_node_set and has_compartment_set:
-            raise ValueError("'node_set' and 'compartment_set' are mutually exclusive in a modification.")
+            raise ValueError(
+                "'node_set' and 'compartment_set' are mutually exclusive in a modification."
+            )
         return self
 
 
@@ -404,7 +408,9 @@ class AbsoluteShotNoiseInput(_InputBase):
     rise_time: float = Field(..., description="Rise time of bi-exponential shots in ms.")
     decay_time: float = Field(..., description="Decay time of bi-exponential shots in ms.")
     mean: float = Field(..., description="Signal mean in nA (current_clamp) or uS (conductance).")
-    sigma: float = Field(..., description="Signal std dev in nA (current_clamp) or uS (conductance).")
+    sigma: float = Field(
+        ..., description="Signal std dev in nA (current_clamp) or uS (conductance)."
+    )
     relative_skew: float = Field(
         default=0.5,
         ge=0.0,
@@ -423,7 +429,9 @@ class OrnsteinUhlenbeckInput(_InputBase):
     module: Literal["ornstein_uhlenbeck"] = "ornstein_uhlenbeck"
     tau: float = Field(..., description="Relaxation time constant in ms.")
     mean: float = Field(..., description="Signal mean in nA (current_clamp) or uS (conductance).")
-    sigma: float = Field(..., description="Signal std dev in nA (current_clamp) or uS (conductance).")
+    sigma: float = Field(
+        ..., description="Signal std dev in nA (current_clamp) or uS (conductance)."
+    )
     reversal: float = Field(default=0.0, description="Reversal potential in mV.")
     dt: float = Field(default=0.25, description="Signal timestep in ms.")
     random_seed: int | None = Field(default=None)
@@ -496,11 +504,17 @@ class Report(BaseModel):
     )
     compartments: ReportCompartments | None = Field(
         default=None,
-        description=("Which compartments per section to report. Defaults to 'center' for soma, 'all' otherwise."),
+        description=(
+            "Which compartments per section to report. "
+            "Defaults to 'center' for soma, 'all' otherwise."
+        ),
     )
     variable_name: str | None = Field(
         default=None,
-        description=("Simulation variable to record. Comma-separated list for summation. Not applicable for 'lfp'."),
+        description=(
+            "Simulation variable to record. Comma-separated list for summation. "
+            "Not applicable for 'lfp'."
+        ),
     )
     unit: str | None = Field(
         default=None,
@@ -530,7 +544,9 @@ class Report(BaseModel):
         if has_cells and has_compartment_set:
             raise ValueError("'cells' and 'compartment_set' are mutually exclusive in a report.")
         if not has_cells and not has_compartment_set:
-            raise ValueError("Exactly one of 'cells' or 'compartment_set' must be provided in a report.")
+            raise ValueError(
+                "Exactly one of 'cells' or 'compartment_set' must be provided in a report."
+            )
         return self
 
     @model_validator(mode="after")

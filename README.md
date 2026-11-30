@@ -158,6 +158,23 @@ from chat_chain import chat_turn, extract_config, opening_message
 
 The chain mode uses a simpler approach with a self-healing fix loop instead of tool calling.
 
+### Tests
+
+```bash
+pip install -e ".[dev]"
+pytest
+```
+
+The tests need no API keys and never call Gemini or GitHub; they use a temporary SQLite
+database, so they don't touch the one in `DATABASE_URL`.
+
+| File | What it tests |
+|------|---------------|
+| `tests/test_agent_tools.py` | The agent's tools (`validate_config`, lookups) and JSON extraction |
+| `tests/test_agent_turn.py` | `agent_chat_turn` / `agent_extract_config` / `agent_opening_message`, with the agent stubbed |
+| `tests/test_agent_graph.py` | The real ReAct graph and tools, driven by a scripted fake LLM |
+| `tests/test_api.py` | The HTTP endpoints, including login and per-user access, with the agent stubbed |
+
 ## Features
 
 ### Agent mode (`agent.py`) — default

@@ -40,7 +40,7 @@ dev = [
 ]
 
 [tool.ruff]
-line-length = 120
+line-length = 100
 
 [tool.ruff.lint]
 select = ["ALL"]
@@ -62,4 +62,14 @@ ignore = [
     "UP007", # non-pep604-annotation-union
     "PLC0415",# import-outside-top-level
     "T201", # use print instead of log
+    "COM812", # missing-trailing-comma
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.coverage.run]
+# The app is top-level modules (py-modules), not a package: measure this folder
+source = ["."]
+omit = ["tests/*", "alembic/*", ".tox/*", "build/*"]

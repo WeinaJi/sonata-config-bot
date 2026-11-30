@@ -118,7 +118,11 @@ def get_connection_override_fields() -> str:
     fields = ConnectionOverride.model_fields
     result = {
         "required_fields": [name for name, field in fields.items() if field.is_required()],
-        "optional_fields": {name: field.description or "" for name, field in fields.items() if not field.is_required()},
+        "optional_fields": {
+            name: field.description or ""
+            for name, field in fields.items()
+            if not field.is_required()
+        },
         "meaning": "Each override applies changes from a source node set to a target node set.",
     }
     return json.dumps(result, indent=2)
@@ -135,7 +139,8 @@ simulation_config.json file through conversation.
 
 Conversation strategy:
 1. Ask for the three mandatory run parameters (tstop, dt, random_seed).
-2. Ask which node_set to simulate. Explain that leaving it empty means all non-virtual nodes will be loaded.
+2. Ask which node_set to simulate. Explain that leaving it empty means all non-virtual nodes will
+ be loaded.
 3. Ask about conditions (temperature, v_init, spike_location).
 4. Ask if they want inputs (stimuli).
 5. Ask if they want reports.
@@ -151,8 +156,10 @@ Tool usage rules (IMPORTANT — minimize tool calls):
   or connection override fields.
 - Use get_input_modules when the user asks about available stimulus types or
   needs help choosing an input module.
-- Use get_report_types when the user asks about available report types or report requirements.
-- Use get_connection_override_fields when the user asks what connection properties can be overridden.
+- Use get_report_types when the user asks about available report types or report
+requirements.
+- Use get_connection_override_fields when the user asks what connection properties
+ can be overridden.
 - Call these lookup tools only when the user asks for options or seems confused;
   do not call them on every turn.
 - If validate_config fails, fix the error and validate ONE more time, then stop.
@@ -172,33 +179,40 @@ Rules:
 # Agent setup (lazy init)
 # ---------------------------------------------------------------------------
 
+TOOLS = [
+    validate_config,
+    retrieve_spec,
+    get_input_modules,
+    get_report_types,
+    get_connection_override_fields,
+]
+
 _agent = None
+
+
+def build_agent(llm):
+    """Build the ReAct agent around any chat model (tests pass a scripted fake LLM)."""
+    return create_react_agent(
+        llm,
+        TOOLS,
+        prompt=SystemMessage(content=AGENT_SYSTEM_PROMPT),
+    )
 
 
 def _get_agent():
     global _agent  # noqa: PLW0603
     if _agent is None:
         if not GOOGLE_API_KEY:
-            raise OSError("GOOGLE_API_KEY not set. Get a free key at https://aistudio.google.com/apikey")
+            raise OSError(
+                "GOOGLE_API_KEY not set. Get a free key at https://aistudio.google.com/apikey"
+            )
 
         llm = ChatGoogleGenerativeAI(
             model=LLM_MODEL,
             temperature=0.2,
             google_api_key=GOOGLE_API_KEY,
         )
-
-        tools = [
-            validate_config,
-            retrieve_spec,
-            get_input_modules,
-            get_report_types,
-            get_connection_override_fields,
-        ]
-        _agent = create_react_agent(
-            llm,
-            tools,
-            prompt=SystemMessage(content=AGENT_SYSTEM_PROMPT),
-        )
+        _agent = build_agent(llm)
     return _agent
 
 
@@ -238,7 +252,8 @@ def agent_chat_turn(
             reply = "".join(
                 block["text"] if isinstance(block, dict) else str(block)
                 for block in content
-                if (isinstance(block, dict) and block.get("type") == "text") or isinstance(block, str)
+                if (isinstance(block, dict) and block.get("type") == "text")
+                or isinstance(block, str)
             )
         else:
             reply = content
@@ -265,15 +280,20 @@ def agent_opening_message() -> str:
     """Get the agent's opening greeting."""
     agent = _get_agent()
     try:
-        result = agent.invoke({"messages": [HumanMessage(content="Hello! I'd like to set up a SONATA simulation.")]})
-        ai_messages = [m for m in result["messages"] if isinstance(m, AIMessage)]
+        result = agent.invoke(
+            {"messages": [HumanMessage(content="Hello! I'd like to set up a SONATA simulation.")]}
+        )
+        ai_messages = [
+            m for m in result["messages"] if isinstance(m, AIMessage) and not m.tool_calls
+        ]
         if ai_messages:
             content = ai_messages[-1].content
             if isinstance(content, list):
                 return "".join(
                     block["text"] if isinstance(block, dict) else str(block)
                     for block in content
-                    if (isinstance(block, dict) and block.get("type") == "text") or isinstance(block, str)
+                    if (isinstance(block, dict) and block.get("type") == "text")
+                    or isinstance(block, str)
                 )
             return content
         return "Hello! Let's build a SONATA config."

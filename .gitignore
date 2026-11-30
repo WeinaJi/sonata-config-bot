@@ -12,6 +12,9 @@ env*/
 # Linter / test caches
 .ruff_cache/
 .tox/
+.coverage
+.coverage.*
+htmlcov/
 .pytest_cache/
 .mypy_cache/
 

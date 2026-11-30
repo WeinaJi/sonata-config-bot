@@ -26,7 +26,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -40,11 +40,11 @@ from starlette.middleware.sessions import SessionMiddleware
 from agent import agent_chat_turn as chat_turn
 from agent import agent_extract_config as extract_config
 from agent import agent_opening_message as opening_message
-from auth import get_current_user
+from auth import CurrentUser  # runtime import: FastAPI reads it from the route signatures
 from auth import router as auth_router
 from config import COOKIE_SECURE, SESSION_SECRET, SESSION_SECRET_IS_SET
 from db import (
-    User,  # runtime import: FastAPI reads it from the route signatures
+    User,
     add_messages,
     create_session,
     get_session,
@@ -91,9 +91,12 @@ app.add_middleware(
 )
 
 # Signed session cookie holding the logged-in user's ID (and the OAuth state during login).
-# HttpOnly, so page JavaScript can't read it; SameSite=lax, so it survives the redirect back from GitHub.
+# HttpOnly, so page JavaScript can't read it; SameSite=lax, so it survives the redirect back from
+# GitHub.
 if not SESSION_SECRET_IS_SET:
-    logging.getLogger(__name__).warning("SESSION_SECRET not set — using a random one; logins reset on restart.")
+    logging.getLogger(__name__).warning(
+        "SESSION_SECRET not set — using a random one; logins reset on restart."
+    )
 app.add_middleware(
     SessionMiddleware,
     secret_key=SESSION_SECRET,
@@ -210,7 +213,7 @@ async def serve_ui():
 
 
 @app.post("/session", response_model=StartResponse)
-async def new_session(user: User = Depends(get_current_user)):
+async def new_session(user: CurrentUser):
     """Create a new chat session and return the assistant's opening message."""
     session_id = uuid.uuid4()
     greeting = opening_message()
@@ -219,7 +222,7 @@ async def new_session(user: User = Depends(get_current_user)):
 
 
 @app.get("/sessions", response_model=list[SessionInfo])
-async def list_sessions(user: User = Depends(get_current_user)):
+async def list_sessions(user: CurrentUser):
     """List the user's sessions with metadata (newest first)."""
     sessions = await db_list_sessions(user.id)
     return [
@@ -234,7 +237,7 @@ async def list_sessions(user: User = Depends(get_current_user)):
 
 
 @app.get("/session/{session_id}/messages", response_model=list[MessageItem])
-async def get_messages_endpoint(session_id: str, user: User = Depends(get_current_user)):
+async def get_messages_endpoint(session_id: str, user: CurrentUser):
     """Get the full conversation history for a session."""
     await _get_session_or_404(session_id, user)
     messages = await db_get_messages(uuid.UUID(session_id))
@@ -248,7 +251,7 @@ async def get_messages_endpoint(session_id: str, user: User = Depends(get_curren
 
 
 @app.post("/chat", response_model=ChatResponse)
-async def chat(req: ChatRequest, user: User = Depends(get_current_user)):
+async def chat(req: ChatRequest, user: CurrentUser):
     """Send a user message and get the assistant's reply."""
     session = await _get_session_or_404(req.session_id, user)
     sid = uuid.UUID(req.session_id)
@@ -276,7 +279,7 @@ async def chat(req: ChatRequest, user: User = Depends(get_current_user)):
 
 
 @app.post("/generate", response_model=GenerateResponse)
-async def generate(req: GenerateRequest, user: User = Depends(get_current_user)):
+async def generate(req: GenerateRequest, user: CurrentUser):
     """Force extraction of the simulation config from the conversation so far."""
     await _get_session_or_404(req.session_id, user)
     sid = uuid.UUID(req.session_id)
@@ -293,7 +296,7 @@ async def generate(req: GenerateRequest, user: User = Depends(get_current_user))
 
 
 @app.get("/download/{session_id}")
-async def download(session_id: str, user: User = Depends(get_current_user)):
+async def download(session_id: str, user: CurrentUser):
     """Download the current simulation_config.json for a session."""
     session = await _get_session_or_404(session_id, user)
     if session.config is None:

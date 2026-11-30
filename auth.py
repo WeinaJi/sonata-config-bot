@@ -14,17 +14,18 @@ Flow:
   4. We upsert the user and store only our own `user_id` in the cookie. The GitHub token
      is not kept — we only need it once, to learn who the user is.
 
-Other routes require a user with `Depends(get_current_user)`.
+Other routes require a user by declaring a `user: CurrentUser` parameter.
 """
 
 from __future__ import annotations
 
 import logging
 import secrets
+from typing import Annotated
 from urllib.parse import urlencode
 
 import httpx
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 from pydantic import BaseModel
 
@@ -53,12 +54,16 @@ class UserInfo(BaseModel):
 
 
 async def get_current_user(request: Request) -> User:
-    """Return the logged-in user, or raise 401. Use as `Depends(get_current_user)`."""
+    """Return the logged-in user, or raise 401. Routes use it through `CurrentUser`."""
     user_id = request.session.get("user_id")
     user = await get_user(user_id) if user_id else None
     if user is None:
         raise HTTPException(status_code=401, detail="Not authenticated.")
     return user
+
+
+# Use in route signatures: `user: CurrentUser`
+CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
 # ---------------------------------------------------------------------------
@@ -101,8 +106,15 @@ async def callback(
     expected_state = request.session.pop("oauth_state", None)
     if error:
         raise HTTPException(status_code=400, detail=f"GitHub login failed: {error}")
-    if not code or not state or not expected_state or not secrets.compare_digest(state, expected_state):
-        raise HTTPException(status_code=400, detail="Invalid OAuth state. Please try logging in again.")
+    if (
+        not code
+        or not state
+        or not expected_state
+        or not secrets.compare_digest(state, expected_state)
+    ):
+        raise HTTPException(
+            status_code=400, detail="Invalid OAuth state. Please try logging in again."
+        )
 
     async with httpx.AsyncClient(timeout=10) as client:
         token_response = await client.post(
@@ -122,7 +134,10 @@ async def callback(
 
         user_response = await client.get(
             GITHUB_USER_URL,
-            headers={"Authorization": f"Bearer {access_token}", "Accept": "application/vnd.github+json"},
+            headers={
+                "Authorization": f"Bearer {access_token}",
+                "Accept": "application/vnd.github+json",
+            },
         )
         if user_response.status_code != 200:
             raise HTTPException(status_code=502, detail="Could not fetch the GitHub profile.")

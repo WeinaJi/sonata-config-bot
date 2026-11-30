@@ -20,12 +20,12 @@ import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
-from alembic import command as alembic_command
 from alembic.config import Config as AlembicConfig
 from sqlalchemy import BigInteger, Column, DateTime, ForeignKey, Index, String, Text, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, relationship
 
+from alembic import command as alembic_command
 from config import DATABASE_URL
 
 # ---------------------------------------------------------------------------
@@ -62,7 +62,9 @@ class Session(Base):
     __table_args__ = (Index("ix_sessions_user_created", "user_id", "created_at"),)
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    user_id = Column(String(36), ForeignKey("users.id"), nullable=True)  # NULL for sessions created before auth
+    user_id = Column(
+        String(36), ForeignKey("users.id"), nullable=True
+    )  # NULL for sessions created before auth
     label = Column(String(200), default="New session")
     config_json = Column(Text, nullable=True)  # stored as JSON string
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
@@ -118,7 +120,9 @@ async def get_user(user_id: str) -> User | None:
         return await db.get(User, user_id)
 
 
-async def upsert_github_user(github_id: int, login: str, name: str | None, avatar_url: str | None) -> User:
+async def upsert_github_user(
+    github_id: int, login: str, name: str | None, avatar_url: str | None
+) -> User:
     """Create the user on first login; refresh their profile fields on later logins."""
     async with async_session_factory() as db:
         result = await db.execute(select(User).where(User.github_id == github_id))
@@ -139,7 +143,11 @@ async def create_session(session_id: uuid.UUID, greeting: str, user_id: str) -> 
         s = Session(id=str(session_id), user_id=user_id, label="New session")
         db.add(s)
         db.add(
-            Message(session_id=str(session_id), role="user", content="Hello! I'd like to set up a SONATA simulation."),
+            Message(
+                session_id=str(session_id),
+                role="user",
+                content="Hello! I'd like to set up a SONATA simulation.",
+            ),
         )
         db.add(Message(session_id=str(session_id), role="assistant", content=greeting))
         await db.commit()
@@ -156,7 +164,9 @@ async def get_messages(session_id: uuid.UUID) -> list[Message]:
     """Get all messages for a session, ordered by time."""
     async with async_session_factory() as db:
         result = await db.execute(
-            select(Message).where(Message.session_id == str(session_id)).order_by(Message.created_at),
+            select(Message)
+            .where(Message.session_id == str(session_id))
+            .order_by(Message.created_at),
         )
         return list(result.scalars().all())
 

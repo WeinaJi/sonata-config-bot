@@ -47,7 +47,8 @@ def _get_embeddings() -> FastEmbedEmbeddings:
     global _embeddings  # noqa: PLW0603
     if _embeddings is None:
         logger.info("Using local embedding model: %s", EMBEDDING_MODEL)
-        # cache_dir=None uses FastEmbed's default; set FASTEMBED_CACHE_DIR to keep the model somewhere persistent
+        # cache_dir=None uses FastEmbed's default;
+        # set FASTEMBED_CACHE_DIR to keep the model somewhere persistent
         _embeddings = FastEmbedEmbeddings(
             model_name=EMBEDDING_MODEL,
             cache_dir=os.environ.get("FASTEMBED_CACHE_DIR"),
@@ -107,7 +108,8 @@ def _build_index() -> FAISS:
 def _get_store() -> FAISS:
     global _store  # noqa: PLW0603
     if _store is None:
-        # Try loading from disk first (check the file, not the dir — a mounted volume creates an empty dir)
+        # Try loading from disk first
+        # (check the file, not the dir — a mounted volume creates an empty dir)
         if (FAISS_INDEX_DIR / "index.faiss").exists():
             logger.info("Loading FAISS index from disk: %s", FAISS_INDEX_DIR)
             embeddings = _get_embeddings()

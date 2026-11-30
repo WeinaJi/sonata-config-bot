@@ -41,7 +41,11 @@ def _get_schema_text() -> str:
     def _strip_descriptions(obj):
         """Recursively remove 'description' and 'title' keys to reduce token count."""
         if isinstance(obj, dict):
-            return {k: _strip_descriptions(v) for k, v in obj.items() if k not in ("description", "title", "examples")}
+            return {
+                k: _strip_descriptions(v)
+                for k, v in obj.items()
+                if k not in ("description", "title", "examples")
+            }
         if isinstance(obj, list):
             return [_strip_descriptions(item) for item in obj]
         return obj
@@ -141,10 +145,6 @@ logger = logging.getLogger(__name__)
 MAX_RETRIES = 2
 RETRY_DELAY_SECONDS = 2.0
 
-RATE_LIMIT_MSG = (
-    "Rate limit reached — Groq's free tier has a per-minute token cap. Please wait about a minute and try again."
-)
-
 
 def _invoke_with_retry(chain, kwargs: dict, retries: int = MAX_RETRIES) -> str:
     """Invoke a LangChain chain with retries on transient errors. Fails fast on rate limits."""
@@ -159,10 +159,18 @@ def _invoke_with_retry(chain, kwargs: dict, retries: int = MAX_RETRIES) -> str:
                 raise RuntimeError(err_str) from exc
 
             # Transient errors — retry with backoff
-            is_retryable = any(keyword in err_str for keyword in ("timeout", "timed out", "connection", "503"))
+            is_retryable = any(
+                keyword in err_str for keyword in ("timeout", "timed out", "connection", "503")
+            )
             if is_retryable and attempt < retries:
                 wait = RETRY_DELAY_SECONDS * attempt
-                logger.warning("LLM call failed (attempt %d/%d): %s — retrying in %.1fs", attempt, retries, exc, wait)
+                logger.warning(
+                    "LLM call failed (attempt %d/%d): %s — retrying in %.1fs",
+                    attempt,
+                    retries,
+                    exc,
+                    wait,
+                )
                 time.sleep(wait)
             else:
                 raise
@@ -265,7 +273,9 @@ def _try_fix_config(raw_json: str, error: str) -> tuple[SimulationConfig | None,
     for attempt in range(1, MAX_FIX_ATTEMPTS + 1):
         logger.info("Auto-fix attempt %d/%d: %s", attempt, MAX_FIX_ATTEMPTS, current_error[:100])
         try:
-            fixed = _invoke_with_retry(chain, {"invalid_json": current_json, "error": current_error})
+            fixed = _invoke_with_retry(
+                chain, {"invalid_json": current_json, "error": current_error}
+            )
         except Exception as exc:
             logger.exception("Fix attempt %d failed", attempt)
             return None, f"Auto-fix LLM call failed: {exc}"
@@ -305,7 +315,9 @@ def chat_turn(
 
     # Retrieve relevant spec context and prepend to the user message
     rag_context = retrieve(user_message)
-    augmented_input = f"[Relevant SONATA spec context]\n{rag_context}\n\n[User message]\n{user_message}"
+    augmented_input = (
+        f"[Relevant SONATA spec context]\n{rag_context}\n\n[User message]\n{user_message}"
+    )
 
     try:
         reply = _invoke_with_retry(chain, {"history": history, "input": augmented_input})
@@ -363,7 +375,9 @@ def opening_message() -> str:
         )
     except Exception as exc:
         logger.exception("opening_message failed")
-        return f"Hello! I'm ready to help you build a SONATA config. (Note: LLM error occurred: {exc})"
+        return (
+            f"Hello! I'm ready to help you build a SONATA config. (Note: LLM error occurred: {exc})"
+        )
 
 
 # ---------------------------------------------------------------------------
