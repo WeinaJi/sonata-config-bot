@@ -1,7 +1,8 @@
 """
 SONATA Config Chatbot — FastAPI server
 ======================================
-Endpoints (all except / and /auth/* require a logged-in GitHub user):
+Endpoints (all except / and /auth/* require a logged-in GitHub user; /session, /chat and
+/generate call the LLM and are rate-limited per user, see LLM_REQUESTS_PER_MINUTE):
   GET  /                         Serve the chat UI (static/index.html)
   GET  /auth/login|callback|me   GitHub OAuth login, see auth.py
   POST /auth/logout              Clear the session cookie
@@ -20,18 +21,20 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Annotated
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from langchain_core.messages import AIMessage, HumanMessage
 from pydantic import BaseModel
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.sessions import SessionMiddleware
 
 # LLM
@@ -42,9 +45,9 @@ from agent import agent_extract_config as extract_config
 from agent import agent_opening_message as opening_message
 from auth import CurrentUser  # runtime import: FastAPI reads it from the route signatures
 from auth import router as auth_router
-from config import COOKIE_SECURE, SESSION_SECRET, SESSION_SECRET_IS_SET
+from config import COOKIE_SECURE, LLM_REQUESTS_PER_MINUTE, SESSION_SECRET, SESSION_SECRET_IS_SET
 from db import (
-    User,
+    User,  # runtime import: used in the LLMUser annotation below
     add_messages,
     create_session,
     get_session,
@@ -58,6 +61,7 @@ from db import (
 from db import (
     list_sessions as db_list_sessions,
 )
+from rate_limit import RateLimiter
 
 if TYPE_CHECKING:
     from data_model import SimulationConfig
@@ -192,6 +196,28 @@ async def _rebuild_history(session_id: uuid.UUID) -> list:
     return history
 
 
+llm_rate_limiter = RateLimiter(LLM_REQUESTS_PER_MINUTE)
+
+
+async def _llm_user(user: CurrentUser) -> User:
+    """The logged-in user, if they're within the LLM rate limit; otherwise 429.
+
+    async on purpose: it then runs on the event loop, so the limiter is never used from two threads.
+    """
+    retry_after = llm_rate_limiter.hit(user.id)
+    if retry_after is not None:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many requests. Please wait a moment and try again.",
+            headers={"Retry-After": str(math.ceil(retry_after))},
+        )
+    return user
+
+
+# For routes that call the LLM: logged in (401) and within the rate limit (429)
+LLMUser = Annotated[User, Depends(_llm_user)]
+
+
 def _extract_label(user_message: str) -> str:
     """Create a short label from a user message."""
     text = user_message[:50]
@@ -213,10 +239,10 @@ async def serve_ui():
 
 
 @app.post("/session", response_model=StartResponse)
-async def new_session(user: CurrentUser):
+async def new_session(user: LLMUser):
     """Create a new chat session and return the assistant's opening message."""
     session_id = uuid.uuid4()
-    greeting = opening_message()
+    greeting = await run_in_threadpool(opening_message)
     await create_session(session_id, greeting, user.id)
     return StartResponse(session_id=str(session_id), reply=greeting)
 
@@ -251,7 +277,7 @@ async def get_messages_endpoint(session_id: str, user: CurrentUser):
 
 
 @app.post("/chat", response_model=ChatResponse)
-async def chat(req: ChatRequest, user: CurrentUser):
+async def chat(req: ChatRequest, user: LLMUser):
     """Send a user message and get the assistant's reply."""
     session = await _get_session_or_404(req.session_id, user)
     sid = uuid.UUID(req.session_id)
@@ -259,8 +285,8 @@ async def chat(req: ChatRequest, user: CurrentUser):
     # Rebuild history from DB
     history = await _rebuild_history(sid)
 
-    # Run the LLM
-    reply, config = chat_turn(history, req.message)
+    # Run the LLM in a worker thread: the agent is synchronous and would block the event loop
+    reply, config = await run_in_threadpool(chat_turn, history, req.message)
 
     # Persist messages
     await add_messages(sid, req.message, reply)
@@ -279,13 +305,13 @@ async def chat(req: ChatRequest, user: CurrentUser):
 
 
 @app.post("/generate", response_model=GenerateResponse)
-async def generate(req: GenerateRequest, user: CurrentUser):
+async def generate(req: GenerateRequest, user: LLMUser):
     """Force extraction of the simulation config from the conversation so far."""
     await _get_session_or_404(req.session_id, user)
     sid = uuid.UUID(req.session_id)
 
     history = await _rebuild_history(sid)
-    config, error = extract_config(history)
+    config, error = await run_in_threadpool(extract_config, history)
 
     if config is not None:
         config_dict = _config_to_dict(config)

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
 from pathlib import Path
 
 from langchain_community.document_loaders import WebBaseLoader
@@ -41,18 +42,22 @@ TOP_K = 4  # number of chunks to retrieve per query
 
 _store: FAISS | None = None
 _embeddings: FastEmbedEmbeddings | None = None
+# Requests call retrieve() from worker threads: build each object only once.
+# Re-entrant because _get_store() calls _get_embeddings().
+_init_lock = threading.RLock()
 
 
 def _get_embeddings() -> FastEmbedEmbeddings:
     global _embeddings  # noqa: PLW0603
-    if _embeddings is None:
-        logger.info("Using local embedding model: %s", EMBEDDING_MODEL)
-        # cache_dir=None uses FastEmbed's default;
-        # set FASTEMBED_CACHE_DIR to keep the model somewhere persistent
-        _embeddings = FastEmbedEmbeddings(
-            model_name=EMBEDDING_MODEL,
-            cache_dir=os.environ.get("FASTEMBED_CACHE_DIR"),
-        )
+    with _init_lock:
+        if _embeddings is None:
+            logger.info("Using local embedding model: %s", EMBEDDING_MODEL)
+            # cache_dir=None uses FastEmbed's default;
+            # set FASTEMBED_CACHE_DIR to keep the model somewhere persistent
+            _embeddings = FastEmbedEmbeddings(
+                model_name=EMBEDDING_MODEL,
+                cache_dir=os.environ.get("FASTEMBED_CACHE_DIR"),
+            )
     return _embeddings
 
 
@@ -107,19 +112,20 @@ def _build_index() -> FAISS:
 
 def _get_store() -> FAISS:
     global _store  # noqa: PLW0603
-    if _store is None:
-        # Try loading from disk first
-        # (check the file, not the dir — a mounted volume creates an empty dir)
-        if (FAISS_INDEX_DIR / "index.faiss").exists():
-            logger.info("Loading FAISS index from disk: %s", FAISS_INDEX_DIR)
-            embeddings = _get_embeddings()
-            _store = FAISS.load_local(
-                str(FAISS_INDEX_DIR),
-                embeddings,
-                allow_dangerous_deserialization=True,
-            )
-        else:
-            _store = _build_index()
+    with _init_lock:
+        if _store is None:
+            # Try loading from disk first
+            # (check the file, not the dir — a mounted volume creates an empty dir)
+            if (FAISS_INDEX_DIR / "index.faiss").exists():
+                logger.info("Loading FAISS index from disk: %s", FAISS_INDEX_DIR)
+                embeddings = _get_embeddings()
+                _store = FAISS.load_local(
+                    str(FAISS_INDEX_DIR),
+                    embeddings,
+                    allow_dangerous_deserialization=True,
+                )
+            else:
+                _store = _build_index()
     return _store
 
 

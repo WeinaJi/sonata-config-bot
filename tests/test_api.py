@@ -188,3 +188,24 @@ def test_unknown_session_is_not_found(client, make_user, login, bad_id):
     login(make_user())
     assert client.get(f"/session/{bad_id}/messages").status_code == 404
     assert client.post("/chat", json={"session_id": bad_id, "message": "hi"}).status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# Rate limiting of the endpoints that call the LLM
+# ---------------------------------------------------------------------------
+
+
+def test_llm_endpoints_are_rate_limited(client, session_id, monkeypatch):
+    monkeypatch.setattr(api.llm_rate_limiter, "limit", 3)  # POST /session already used 1
+
+    responses = [
+        client.post("/chat", json={"session_id": session_id, "message": "hi"}),
+        client.post("/generate", json={"session_id": session_id}),
+        client.post("/chat", json={"session_id": session_id, "message": "hi"}),
+    ]
+
+    assert [r.status_code for r in responses] == [200, 200, 429]
+    assert int(responses[-1].headers["retry-after"]) > 0
+    # Endpoints that don't call the LLM are not limited
+    assert client.get("/sessions").status_code == 200
+    assert client.get(f"/session/{session_id}/messages").status_code == 200

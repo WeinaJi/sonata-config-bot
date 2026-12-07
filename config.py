@@ -37,5 +37,18 @@ FRONTEND_URL = os.environ.get("FRONTEND_URL", "/")
 SESSION_SECRET_IS_SET = bool(os.environ.get("SESSION_SECRET"))
 SESSION_SECRET = os.environ.get("SESSION_SECRET") or secrets.token_urlsafe(32)
 
+# Who may log in: comma-separated GitHub usernames (case-insensitive).
+# Empty = any GitHub user, which is fine locally; set it in production so strangers
+# can't use up your LLM quota.
+ALLOWED_GITHUB_USERS = {
+    login.strip().lower()
+    for login in os.environ.get("ALLOWED_GITHUB_USERS", "").split(",")
+    if login.strip()
+}
+
+# Max requests per user per minute to the endpoints that call the LLM
+# (new session, chat, generate). 0 = no limit.
+LLM_REQUESTS_PER_MINUTE = int(os.environ.get("LLM_REQUESTS_PER_MINUTE", "20"))
+
 # Send the session cookie over HTTPS only. Set to "true" in production.
 COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "false").lower() == "true"

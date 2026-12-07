@@ -11,10 +11,14 @@ Flow:
   2. The user approves; GitHub redirects to /auth/callback with a one-time `code`.
   3. We check `state` (CSRF protection), exchange `code` + client secret for an access
      token server-side, and fetch the GitHub profile with it.
-  4. We upsert the user and store only our own `user_id` in the cookie. The GitHub token
+  4. If ALLOWED_GITHUB_USERS is set and the user isn't in it, we stop here and send the
+     browser back to the UI with ?auth_error=not_allowed.
+  5. We upsert the user and store only our own `user_id` in the cookie. The GitHub token
      is not kept — we only need it once, to learn who the user is.
 
-Other routes require a user by declaring a `user: CurrentUser` parameter.
+Other routes require a user by declaring a `user: CurrentUser` parameter. The allowlist is
+checked there too, so removing someone from it locks them out without waiting for their
+cookie to expire.
 """
 
 from __future__ import annotations
@@ -29,7 +33,13 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 from pydantic import BaseModel
 
-from config import FRONTEND_URL, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, GITHUB_REDIRECT_URI
+from config import (
+    ALLOWED_GITHUB_USERS,
+    FRONTEND_URL,
+    GITHUB_CLIENT_ID,
+    GITHUB_CLIENT_SECRET,
+    GITHUB_REDIRECT_URI,
+)
 from db import User, get_user, upsert_github_user
 
 logger = logging.getLogger(__name__)
@@ -53,11 +63,16 @@ class UserInfo(BaseModel):
 # ---------------------------------------------------------------------------
 
 
+def is_allowed(login: str) -> bool:
+    """Whether this GitHub user may use the app (everyone, if no allowlist is set)."""
+    return not ALLOWED_GITHUB_USERS or login.lower() in ALLOWED_GITHUB_USERS
+
+
 async def get_current_user(request: Request) -> User:
     """Return the logged-in user, or raise 401. Routes use it through `CurrentUser`."""
     user_id = request.session.get("user_id")
     user = await get_user(user_id) if user_id else None
-    if user is None:
+    if user is None or not is_allowed(user.login):
         raise HTTPException(status_code=401, detail="Not authenticated.")
     return user
 
@@ -142,6 +157,11 @@ async def callback(
         if user_response.status_code != 200:
             raise HTTPException(status_code=502, detail="Could not fetch the GitHub profile.")
         profile = user_response.json()
+
+    if not is_allowed(profile["login"]):
+        logger.warning("GitHub login refused, not in ALLOWED_GITHUB_USERS: %s", profile["login"])
+        request.session.clear()
+        return RedirectResponse(f"{FRONTEND_URL}?{urlencode({'auth_error': 'not_allowed'})}")
 
     user = await upsert_github_user(
         github_id=profile["id"],

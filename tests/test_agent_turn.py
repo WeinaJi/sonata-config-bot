@@ -90,14 +90,15 @@ def test_chat_turn_ignores_invalid_config(use_stub, reply):
     assert config is None
 
 
-def test_chat_turn_handles_llm_errors(use_stub):
-    use_stub(StubAgent(error=RuntimeError("429 RESOURCE_EXHAUSTED")))
+def test_chat_turn_handles_llm_errors_without_leaking_them(use_stub, caplog):
+    use_stub(StubAgent(error=RuntimeError("429 RESOURCE_EXHAUSTED key=secret-ish")))
     history = []
 
     reply, config = agent.agent_chat_turn(history, "hi")
 
-    assert reply.startswith("Sorry, I encountered an error")
-    assert "429" in reply
+    assert reply == "Sorry, something went wrong while generating a reply. Please try again."
+    assert "429" not in reply  # the details go to the log, not to the user
+    assert "429 RESOURCE_EXHAUSTED" in caplog.text
     assert config is None
     assert isinstance(history[0], HumanMessage)
     assert len(history) == 2
@@ -127,7 +128,7 @@ def test_opening_message_without_final_message_uses_fallback(use_stub):
 
 def test_opening_message_falls_back_on_error(use_stub):
     use_stub(StubAgent(error=RuntimeError("boom")))
-    assert agent.agent_opening_message().startswith("Hello! I'm ready to help")
+    assert agent.agent_opening_message() == "Hello! I'm ready to help you build a SONATA config."
 
 
 # ---------------------------------------------------------------------------
@@ -167,4 +168,4 @@ def test_extract_config_handles_llm_errors(use_stub):
     use_stub(StubAgent(error=RuntimeError("timeout")))
     config, error = agent.agent_extract_config([])
     assert config is None
-    assert error == "Agent failed: timeout"
+    assert error == "Could not generate the config. Please try again."

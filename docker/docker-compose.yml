@@ -13,6 +13,7 @@ services:
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:?Set GITHUB_CLIENT_ID in your shell or in a .env file}
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:?Set GITHUB_CLIENT_SECRET in your shell or in a .env file}
       SESSION_SECRET: ${SESSION_SECRET:-} # optional; without it, logins reset when the container restarts
+      ALLOWED_GITHUB_USERS: ${ALLOWED_GITHUB_USERS:-} # optional; comma-separated logins, empty = anyone
     volumes:
       - faiss_index:/app/faiss_index # keep the RAG index across rebuilds
     depends_on:

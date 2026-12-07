@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import threading
 
 import libsonata
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
@@ -188,6 +189,7 @@ TOOLS = [
 ]
 
 _agent = None
+_agent_lock = threading.Lock()  # the API calls the agent from worker threads
 
 
 def build_agent(llm):
@@ -201,18 +203,19 @@ def build_agent(llm):
 
 def _get_agent():
     global _agent  # noqa: PLW0603
-    if _agent is None:
-        if not GOOGLE_API_KEY:
-            raise OSError(
-                "GOOGLE_API_KEY not set. Get a free key at https://aistudio.google.com/apikey"
-            )
+    with _agent_lock:
+        if _agent is None:
+            if not GOOGLE_API_KEY:
+                raise OSError(
+                    "GOOGLE_API_KEY not set. Get a free key at https://aistudio.google.com/apikey"
+                )
 
-        llm = ChatGoogleGenerativeAI(
-            model=LLM_MODEL,
-            temperature=0.2,
-            google_api_key=GOOGLE_API_KEY,
-        )
-        _agent = build_agent(llm)
+            llm = ChatGoogleGenerativeAI(
+                model=LLM_MODEL,
+                temperature=0.2,
+                google_api_key=GOOGLE_API_KEY,
+            )
+            _agent = build_agent(llm)
     return _agent
 
 
@@ -236,9 +239,9 @@ def agent_chat_turn(
 
     try:
         result = agent.invoke({"messages": messages})
-    except Exception as exc:
+    except Exception:
         logger.exception("agent_chat_turn failed")
-        reply = f"Sorry, I encountered an error: {exc}"
+        reply = "Sorry, something went wrong while generating a reply. Please try again."
         history.append(HumanMessage(content=user_message))
         history.append(AIMessage(content=reply))
         return reply, None
@@ -297,9 +300,9 @@ def agent_opening_message() -> str:
                 )
             return content
         return "Hello! Let's build a SONATA config."
-    except Exception as exc:
+    except Exception:
         logger.exception("agent_opening_message failed")
-        return f"Hello! I'm ready to help you build a SONATA config. (Error: {exc})"
+        return "Hello! I'm ready to help you build a SONATA config."
 
 
 # ---------------------------------------------------------------------------
@@ -331,9 +334,9 @@ def agent_extract_config(
 
     try:
         result = agent.invoke({"messages": messages})
-    except Exception as exc:
+    except Exception:
         logger.exception("agent_extract_config failed")
-        return None, f"Agent failed: {exc}"
+        return None, "Could not generate the config. Please try again."
 
     # Find the final AI reply
     ai_messages = [m for m in result["messages"] if isinstance(m, AIMessage) and not m.tool_calls]

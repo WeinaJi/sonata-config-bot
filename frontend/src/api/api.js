@@ -4,9 +4,15 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || "";
 // Thrown when the backend answers 401 (not logged in, or the session cookie expired)
 export class UnauthorizedError extends Error {}
 
+// Thrown when the backend answers 429 (too many LLM requests); the message can be shown as is
+export class RateLimitError extends Error {}
+
 function checkResponse(response, errorMessage) {
   if (response.status === 401) {
     throw new UnauthorizedError("Not logged in");
+  }
+  if (response.status === 429) {
+    throw new RateLimitError("You're sending requests too quickly. Please wait a minute and try again.");
   }
   if (!response.ok) {
     throw new Error(errorMessage);

@@ -156,6 +156,16 @@ textarea {
   color: #6b7394;
 }
 
+.auth-card .auth-error {
+  width: 100%;
+  margin: 0 0 4px;
+  padding: 10px 12px;
+  border: 1px solid #f3c4c4;
+  border-radius: 8px;
+  background: #fdf0f0;
+  color: #b42318;
+}
+
 .github-login-button {
   display: inline-flex;
   align-items: center;

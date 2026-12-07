@@ -3,7 +3,7 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-py-modules = ["api", "agent", "auth", "chat_chain", "config", "data_model", "db", "rag"]
+py-modules = ["api", "agent", "auth", "chat_chain", "config", "data_model", "db", "rag", "rate_limit"]
 
 [project]
 name = "sonata-config-bot"
