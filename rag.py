@@ -35,6 +35,10 @@ FAISS_INDEX_DIR = Path(__file__).parent / "faiss_index" / EMBEDDING_MODEL.replac
 CHUNK_SIZE = 800
 CHUNK_OVERLAP = 100
 TOP_K = 4  # number of chunks to retrieve per query
+# Chunks embedded at once. Memory grows with batch size: building the index peaked at
+# ~2.4 GB with FastEmbed's default of 256 and ~430 MB with 4 (same vectors, and faster),
+# which matters on small instances such as Render's 512 MB free tier.
+EMBED_BATCH_SIZE = 4
 
 # ---------------------------------------------------------------------------
 # Module-level state (lazy init)
@@ -57,6 +61,7 @@ def _get_embeddings() -> FastEmbedEmbeddings:
             _embeddings = FastEmbedEmbeddings(
                 model_name=EMBEDDING_MODEL,
                 cache_dir=os.environ.get("FASTEMBED_CACHE_DIR"),
+                batch_size=EMBED_BATCH_SIZE,
             )
     return _embeddings
 
