@@ -16,10 +16,10 @@ config = context.config
 # Use the app's DATABASE_URL (escape % because the value goes through ini interpolation)
 config.set_main_option("sqlalchemy.url", DATABASE_URL.replace("%", "%%"))
 
-# Interpret the config file for Python logging.
-# disable_existing_loggers=False: when the app runs migrations at startup,
-# don't silence uvicorn's and the app's loggers.
-if config.config_file_name is not None:
+# Set up logging from alembic.ini — but only for the `alembic` command line. When the app
+# runs migrations at startup (db.init_db), it keeps its own logging: alembic.ini sets the
+# root logger to WARNING, which would hide the app's INFO logs.
+if config.config_file_name is not None and config.attributes.get("configure_logger", True):
     fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 # The models, so `alembic revision --autogenerate` can diff them against the database

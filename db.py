@@ -111,6 +111,7 @@ async def init_db() -> None:
 
 def _upgrade_to_head() -> None:
     cfg = AlembicConfig(str(Path(__file__).parent / "alembic.ini"))
+    cfg.attributes["configure_logger"] = False  # keep the app's logging setup (see alembic/env.py)
     alembic_command.upgrade(cfg, "head")
 
 
