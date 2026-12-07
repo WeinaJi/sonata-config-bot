@@ -26,8 +26,9 @@ COPY *.py alembic.ini ./
 COPY alembic ./alembic
 RUN pip install --no-cache-dir ".[postgres]"
 
-# Download the local embedding model at build time so the container starts ready
-RUN python -c "from rag import _get_embeddings; _get_embeddings()"
+# Download the embedding model and build the FAISS index at build time, so the container
+# starts ready: embedding the whole spec at runtime can take minutes on a small CPU share
+RUN python -c "from rag import _get_store; _get_store()"
 
 COPY --from=frontend /frontend/dist ./static
 

@@ -177,6 +177,21 @@ database, so they don't touch the one in `DATABASE_URL`.
 | `tests/test_agent_graph.py` | The real ReAct graph and tools, driven by a scripted fake LLM |
 | `tests/test_api.py` | The HTTP endpoints, including login and per-user access, with the agent stubbed |
 
+#### Evals (real LLM)
+
+`tests/evals/` runs the real agent against Gemini on fixed scenarios: a full conversation
+ends in a valid config, `validate_config` is called at most twice, list questions use the
+lookup tools, an invalid report type gets corrected, and each message asks about one topic
+(scored by an LLM judge). LLM output varies, so each scenario runs `EVAL_RUNS` times
+(default 3) and passes at a pass rate of `EVAL_PASS_THRESHOLD` (default 0.66).
+
+They are skipped by plain `pytest`; run them after changing the prompt or `LLM_MODEL`:
+
+```bash
+pytest -m llm tests/evals          # or: tox -e evals   (needs GOOGLE_API_KEY, uses API quota)
+EVAL_RUNS=5 pytest -m llm tests/evals
+```
+
 ## Features
 
 ### Agent mode (`agent.py`) — default

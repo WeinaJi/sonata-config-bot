@@ -68,6 +68,9 @@ ignore = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+# Evals call the real LLM: skipped unless asked for with `pytest -m llm`
+addopts = ["-m", "not llm"]
+markers = ["llm: evals against the real LLM (slow, costs API calls, needs GOOGLE_API_KEY)"]
 
 [tool.coverage.run]
 # The app is top-level modules (py-modules), not a package: measure this folder
