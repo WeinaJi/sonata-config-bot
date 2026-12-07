@@ -232,6 +232,7 @@ def agent_chat_turn(
     Send one user message through the agent, return (reply, config_or_None).
     History is updated in-place.
     """
+    logger.info("agent_chat_turn called")
     agent = _get_agent()
 
     # Build messages for the agent
@@ -281,6 +282,7 @@ def agent_chat_turn(
 
 def agent_opening_message() -> str:
     """Get the agent's opening greeting."""
+    logger.info("agent_opening_message called")
     agent = _get_agent()
     try:
         result = agent.invoke(
@@ -323,6 +325,7 @@ def agent_extract_config(
     Ask the agent to generate and validate a SONATA config from the conversation.
     Returns (config, None) on success, (None, error_message) on failure.
     """
+    logger.info("agent_extract_config called")
     agent = _get_agent()
     messages = [
         *history,

@@ -55,7 +55,11 @@ def _get_embeddings() -> FastEmbedEmbeddings:
     global _embeddings  # noqa: PLW0603
     with _init_lock:
         if _embeddings is None:
-            logger.info("Using local embedding model: %s", EMBEDDING_MODEL)
+            logger.info(
+                "Loading local embedding model: %s from %s",
+                EMBEDDING_MODEL,
+                os.environ.get("FASTEMBED_CACHE_DIR"),
+            )
             # cache_dir=None uses FastEmbed's default;
             # set FASTEMBED_CACHE_DIR to keep the model somewhere persistent
             _embeddings = FastEmbedEmbeddings(
@@ -130,6 +134,7 @@ def _get_store() -> FAISS:
                     allow_dangerous_deserialization=True,
                 )
             else:
+                logger.info("No FAISS index at %s, building it", FAISS_INDEX_DIR)
                 _store = _build_index()
     return _store
 
@@ -146,6 +151,7 @@ def retrieve(query: str, top_k: int = TOP_K) -> str:
     Returns a single string with the concatenated chunks, ready to inject
     into the LLM prompt as context.
     """
+    logger.info("retrieve called")
     store = _get_store()
     docs = store.similarity_search(query, k=top_k)
     return "\n\n---\n\n".join(doc.page_content for doc in docs)

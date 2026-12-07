@@ -67,12 +67,7 @@ def run_agent(messages: list[BaseMessage]) -> list[BaseMessage]:
 
 
 def tools_called(messages: list[BaseMessage]) -> list[str]:
-    return [
-        call["name"]
-        for m in messages
-        if isinstance(m, AIMessage)
-        for call in m.tool_calls
-    ]
+    return [call["name"] for m in messages if isinstance(m, AIMessage) for call in m.tool_calls]
 
 
 # What the agent would ask before each of USER_ANSWERS, and after the last one
