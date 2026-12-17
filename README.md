@@ -150,6 +150,19 @@ export GOOGLE_API_KEY=<your_key>
 python chat_chain.py
 ```
 
+### MCP server
+
+`mcp_server.py` exposes the agent's tools (spec search, validation, valid input modules,
+report types and override fields) to any MCP client, which brings its own LLM. It runs over
+stdio, so it is local only: the client starts it as a subprocess. No `GOOGLE_API_KEY` needed.
+
+```bash
+# Claude Code (use absolute paths)
+claude mcp add sonata -- /path/to/python /path/to/sonata-config-bot/mcp_server.py
+```
+
+For Claude Desktop, add the same command under `mcpServers` in `claude_desktop_config.json`.
+
 ### Using the chain (alternative)
 
 In `api.py`, switch the imports:
