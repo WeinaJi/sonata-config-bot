@@ -163,6 +163,15 @@ claude mcp add sonata -- /path/to/python /path/to/sonata-config-bot/mcp_server.p
 
 For Claude Desktop, add the same command under `mcpServers` in `claude_desktop_config.json`.
 
+To try the tools without an LLM client, open them in the
+[MCP Inspector](https://github.com/modelcontextprotocol/inspector) (needs Node.js). It opens
+a web UI where you can list the tools and call them by hand:
+
+```bash
+# Use the Python of the environment where the project is installed
+npx @modelcontextprotocol/inspector /path/to/python mcp_server.py
+```
+
 ### Using the chain (alternative)
 
 In `api.py`, switch the imports:
