@@ -220,10 +220,19 @@ EVAL_RUNS=5 pytest -m llm tests/evals
 - Self-healing: if generated JSON fails validation, sends the error back to the LLM for automatic fix (up to 2 retries)
 
 ### RAG (`rag.py`)
-- Embeds the SONATA spec + Pydantic JSON schema locally with FastEmbed (`BAAI/bge-small-en-v1.5`, no API key or rate limits)
-- Stores vectors in FAISS with disk caching (`faiss_index/<model>/`)
-- First run downloads the model (~65 MB) and builds the index in a few seconds
-- Subsequent runs load from disk instantly — zero API calls
+- Splits the SONATA spec page into its sections (one per heading, tables kept as Markdown) and the Pydantic JSON schema into one document per model
+- Embeds small chunks locally with FastEmbed (`BAAI/bge-small-en-v1.5`, no API key or rate limits) and stores them in FAISS (`faiss_index/<model>/`)
+- `retrieve(query)` returns the **whole sections** the best chunks belong to (with their subsections when they fit), under a header naming the spec version, e.g. `[SONATA spec v0.0.52, fetched 2026-12-18 from ...]`
+- First run fetches the spec (cached in `spec_cache.html`), downloads the model (~65 MB) and builds the index in a few seconds; later runs load from disk with no network calls
+- `faiss_index/<model>/manifest.json` records what the index was built from (spec version and hash, schema hash, model, index format); the index is rebuilt automatically when any of these change, e.g. after editing `data_model.py`
+- Refresh the spec from the web explicitly:
+
+  ```bash
+  python -m rag --refresh   # re-fetch the spec, rebuild the index if anything changed
+  python -m rag --check     # exit 1 if the cached spec or the index is out of date (for CI)
+  ```
+
+- Docker builds fetch the spec at build time; force a fresh fetch with `--build-arg SPEC_REFRESH=$(date +%F)`, and set `SPEC_URL` to use another docs version
 
 ### Session persistence (`db.py`)
 - SQLite by default (zero setup, just a file)

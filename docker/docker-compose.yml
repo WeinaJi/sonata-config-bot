@@ -4,6 +4,9 @@ services:
     build:
       context: .. # repo root, so the Dockerfile can COPY the source
       dockerfile: docker/Dockerfile
+      args:
+        # Change it to fetch the spec again: SPEC_REFRESH=$(date +%F) docker compose build
+        SPEC_REFRESH: ${SPEC_REFRESH:-unset}
     ports:
       - "8000:8000"
     environment:
@@ -15,7 +18,9 @@ services:
       SESSION_SECRET: ${SESSION_SECRET:-} # optional; without it, logins reset when the container restarts
       ALLOWED_GITHUB_USERS: ${ALLOWED_GITHUB_USERS:-} # optional; comma-separated logins, empty = anyone
     volumes:
-      - faiss_index:/app/faiss_index # keep the RAG index across rebuilds
+      # Keeps the RAG index across rebuilds. It is rebuilt at startup if the image has a
+      # newer spec or schema than the one the index was built from (see rag.py manifest).
+      - faiss_index:/app/faiss_index
     depends_on:
       db:
         condition: service_healthy

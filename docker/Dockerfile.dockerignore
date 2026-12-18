@@ -6,7 +6,7 @@ __pycache__
 *.egg-info
 *.db
 faiss_index
-spec_cache.txt
+spec_cache.*
 static
 **/.env
 .DS_Store

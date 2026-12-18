@@ -26,9 +26,16 @@ COPY *.py alembic.ini ./
 COPY alembic ./alembic
 RUN pip install --no-cache-dir ".[postgres]"
 
-# Download the embedding model and build the FAISS index at build time, so the container
-# starts ready: embedding the whole spec at runtime can take minutes on a small CPU share
-RUN python -c "from rag import _get_store; _get_store()"
+# Download the embedding model, fetch the spec and build the FAISS index at build time, so
+# the container starts ready: embedding the whole spec at runtime can take minutes on a
+# small CPU share.
+# Docker reuses this step's cached result while the files above are unchanged, which would
+# keep an old spec: pass a new SPEC_REFRESH (e.g. --build-arg SPEC_REFRESH=$(date +%F))
+# to fetch the spec again. SPEC_URL can point at a pinned docs version.
+ARG SPEC_URL=https://sonata-extension.readthedocs.io/en/latest/sonata_simulation.html
+ARG SPEC_REFRESH=unset
+ENV SPEC_URL=${SPEC_URL}
+RUN echo "Spec refresh: ${SPEC_REFRESH}" && python -m rag --refresh
 
 COPY --from=frontend /frontend/dist ./static
 

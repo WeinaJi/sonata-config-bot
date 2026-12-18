@@ -24,7 +24,7 @@ sonata_bot.db
 
 # RAG generated artifacts
 faiss_index/
-spec_cache.txt
+spec_cache.*
 
 # Environment / secrets
 .env
