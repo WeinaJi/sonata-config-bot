@@ -21,7 +21,9 @@ dependencies = [
     "python-multipart>=0.0.9",
     "libsonata",
     "faiss-cpu>=1.7",
-    "fastembed>=0.4",
+    # <0.10: langchain_community's bug: FastEmbedEmbeddings compares versions as strings,
+    # so it rejects "0.10.0" as older than its minimum "0.2.0"
+    "fastembed>=0.4,<0.10",
     "beautifulsoup4>=4.12",
     "sqlalchemy[asyncio]>=2.0",
     "alembic>=1.13",
