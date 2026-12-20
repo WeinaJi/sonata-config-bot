@@ -191,3 +191,96 @@ def test_removing_a_user_from_the_allowlist_ends_their_session(client, monkeypat
 
     assert client.get("/auth/me").status_code == 401
     assert client.get("/sessions").status_code == 401
+
+
+# ---------------------------------------------------------------------------
+# Demo login (DEMO_PASSWORD)
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def demo(monkeypatch):
+    """Demo login enabled with a known password, and a fresh attempt limiter."""
+    monkeypatch.setattr(auth, "DEMO_PASSWORD", "let-me-in")
+    monkeypatch.setattr(auth, "demo_login_limiter", auth.RateLimiter(limit=5, window=60.0))
+
+
+def test_login_options_show_which_methods_are_enabled(client, monkeypatch):
+    monkeypatch.setattr(auth, "DEMO_PASSWORD", "")
+    assert client.get("/auth/options").json() == {"github": True, "demo": False}
+
+    monkeypatch.setattr(auth, "DEMO_PASSWORD", "let-me-in")
+    monkeypatch.setattr(auth, "GITHUB_CLIENT_SECRET", "")
+    assert client.get("/auth/options").json() == {"github": False, "demo": True}
+
+
+@pytest.mark.usefixtures("demo")
+def test_demo_login_with_the_right_password(client):
+    response = client.post("/auth/demo", json={"password": "let-me-in"})
+
+    assert response.status_code == 204
+    assert client.get("/auth/me").json() == {
+        "login": "demo",
+        "name": "Demo user",
+        "avatar_url": None,
+    }
+    assert client.get("/sessions").status_code == 200
+
+
+@pytest.mark.usefixtures("demo")
+def test_demo_login_is_one_shared_user(monkeypatch):
+    monkeypatch.setattr(api, "opening_message", lambda: "Hello!")  # no LLM call
+    with TestClient(api.app) as first, TestClient(api.app) as second:
+        for browser in (first, second):
+            assert browser.post("/auth/demo", json={"password": "let-me-in"}).status_code == 204
+
+        session_id = first.post("/session").json()["session_id"]
+
+        # A session started in one browser is listed in the other
+        assert session_id in [s["session_id"] for s in second.get("/sessions").json()]
+
+
+@pytest.mark.usefixtures("demo")
+def test_demo_login_with_a_wrong_password(client):
+    response = client.post("/auth/demo", json={"password": "guess"})
+
+    assert response.status_code == 401
+    assert client.get("/auth/me").status_code == 401
+
+
+def test_demo_login_is_off_without_a_password(client, monkeypatch):
+    monkeypatch.setattr(auth, "DEMO_PASSWORD", "")
+
+    assert client.post("/auth/demo", json={"password": ""}).status_code == 404
+    assert client.get("/auth/me").status_code == 401
+
+
+@pytest.mark.usefixtures("demo")
+def test_demo_login_attempts_are_rate_limited(client):
+    for _ in range(5):
+        assert client.post("/auth/demo", json={"password": "guess"}).status_code == 401
+
+    response = client.post("/auth/demo", json={"password": "let-me-in"})
+
+    assert response.status_code == 429
+    assert "Retry-After" in response.headers
+
+
+@pytest.mark.usefixtures("demo")
+def test_demo_user_is_not_blocked_by_the_github_allowlist(client, monkeypatch):
+    monkeypatch.setattr(auth, "ALLOWED_GITHUB_USERS", {"octocat"})
+
+    client.post("/auth/demo", json={"password": "let-me-in"})
+
+    assert client.get("/auth/me").status_code == 200
+
+
+@pytest.mark.usefixtures("demo")
+def test_turning_demo_login_off_ends_demo_sessions(client, monkeypatch):
+    client.post("/auth/demo", json={"password": "let-me-in"})
+    assert client.get("/auth/me").status_code == 200
+
+    monkeypatch.setattr(auth, "DEMO_PASSWORD", "")
+
+    assert client.get("/auth/me").status_code == 401
+    assert client.get("/sessions").status_code == 401

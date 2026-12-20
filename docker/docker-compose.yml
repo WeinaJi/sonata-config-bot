@@ -17,6 +17,7 @@ services:
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:?Set GITHUB_CLIENT_SECRET in your shell or in a .env file}
       SESSION_SECRET: ${SESSION_SECRET:-} # optional; without it, logins reset when the container restarts
       ALLOWED_GITHUB_USERS: ${ALLOWED_GITHUB_USERS:-} # optional; comma-separated logins, empty = anyone
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-} # optional; enables the shared demo login
     volumes:
       # Keeps the RAG index across rebuilds. It is rebuilt at startup if the image has a
       # newer spec or schema than the one the index was built from (see rag.py manifest).

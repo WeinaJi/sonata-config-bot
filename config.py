@@ -46,6 +46,11 @@ ALLOWED_GITHUB_USERS = {
     if login.strip()
 }
 
+# Password for the shared demo account (POST /auth/demo), for live demos without a GitHub
+# login. Empty = demo login disabled. Everyone who logs in with it shares the same user:
+# the same session list and the same LLM rate limit.
+DEMO_PASSWORD = os.environ.get("DEMO_PASSWORD", "")
+
 # Max requests per user per minute to the endpoints that call the LLM
 # (new session, chat, generate). 0 = no limit.
 LLM_REQUESTS_PER_MINUTE = int(os.environ.get("LLM_REQUESTS_PER_MINUTE", "20"))

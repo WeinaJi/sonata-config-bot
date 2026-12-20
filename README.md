@@ -108,6 +108,7 @@ dev setup and Docker (cookies are per host, not per port).
 | `FRONTEND_URL` | dev only | Where to land after login: `http://localhost:5173` for the Vite dev server (default `/`) |
 | `COOKIE_SECURE` | production | `true` to send the cookie over HTTPS only |
 | `ALLOWED_GITHUB_USERS` | production | Comma-separated GitHub usernames allowed to log in (case-insensitive). Empty = any GitHub user, fine locally. Set it in production so strangers can't use up your LLM quota |
+| `DEMO_PASSWORD` | optional | Enables a shared demo account for live demos: the login screen shows a password field, and everyone who enters this password is the same `demo` user (same session list, same LLM rate limit). Not restricted by `ALLOWED_GITHUB_USERS`. Empty = no demo login. Use a long password and unset it after the demo |
 | `LLM_REQUESTS_PER_MINUTE` | optional | Per-user limit on the endpoints that call the LLM (new session, chat, generate); default 20, `0` = no limit. Kept in memory per server process |
 
 Sessions are private: each user only sees and opens their own. Sessions created before

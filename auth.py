@@ -5,6 +5,8 @@ GitHub OAuth login (Authorization Code flow) with a signed session cookie.
   GET  /auth/callback  GitHub redirects back here with ?code=...&state=...
   GET  /auth/me        The logged-in user, or 401
   POST /auth/logout    Clear the session cookie
+  POST /auth/demo      Log in as the shared demo user with DEMO_PASSWORD (if set)
+  GET  /auth/options   Which login methods are enabled, for the login screen
 
 Flow:
   1. /auth/login stores a random `state` in the session cookie and redirects to GitHub.
@@ -15,6 +17,11 @@ Flow:
      browser back to the UI with ?auth_error=not_allowed.
   5. We upsert the user and store only our own `user_id` in the cookie. The GitHub token
      is not kept â€” we only need it once, to learn who the user is.
+
+Demo login: when DEMO_PASSWORD is set, POST /auth/demo with that password logs the
+browser in as one shared demo user, so a live demo needs no GitHub account. The demo user
+is exempt from ALLOWED_GITHUB_USERS; unsetting DEMO_PASSWORD locks it out again, cookies
+included. Wrong passwords are rate-limited per client IP.
 
 Other routes require a user by declaring a `user: CurrentUser` parameter. The allowlist is
 checked there too, so removing someone from it locks them out without waiting for their
@@ -35,12 +42,14 @@ from pydantic import BaseModel
 
 from config import (
     ALLOWED_GITHUB_USERS,
+    DEMO_PASSWORD,
     FRONTEND_URL,
     GITHUB_CLIENT_ID,
     GITHUB_CLIENT_SECRET,
     GITHUB_REDIRECT_URI,
 )
 from db import User, get_user, upsert_github_user
+from rate_limit import RateLimiter
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +58,23 @@ GITHUB_TOKEN_URL = "https://github.com/login/oauth/access_token"  # noqa: S105 â
 GITHUB_USER_URL = "https://api.github.com/user"
 GITHUB_SCOPE = "read:user"  # public profile only
 
+# The shared demo user is stored like a GitHub user with this id: GitHub ids are positive,
+# so it can never collide with a real account (and needs no schema change)
+DEMO_GITHUB_ID = -1
+DEMO_LOGIN = "demo"
+# Demo login attempts per client IP per minute, so the password can't be brute-forced
+demo_login_limiter = RateLimiter(limit=5, window=60.0)
+
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+class DemoLogin(BaseModel):
+    password: str
+
+
+class LoginOptions(BaseModel):
+    github: bool
+    demo: bool
 
 
 class UserInfo(BaseModel):
@@ -68,11 +93,17 @@ def is_allowed(login: str) -> bool:
     return not ALLOWED_GITHUB_USERS or login.lower() in ALLOWED_GITHUB_USERS
 
 
+def _may_use_app(user: User) -> bool:
+    if user.github_id == DEMO_GITHUB_ID:
+        return bool(DEMO_PASSWORD)  # the demo account exists only while demo login is on
+    return is_allowed(user.login)
+
+
 async def get_current_user(request: Request) -> User:
     """Return the logged-in user, or raise 401. Routes use it through `CurrentUser`."""
     user_id = request.session.get("user_id")
     user = await get_user(user_id) if user_id else None
-    if user is None or not is_allowed(user.login):
+    if user is None or not _may_use_app(user):
         raise HTTPException(status_code=401, detail="Not authenticated.")
     return user
 
@@ -175,6 +206,39 @@ async def callback(
     request.session.clear()
     request.session["user_id"] = user.id
     return RedirectResponse(FRONTEND_URL)
+
+
+@router.get("/options", response_model=LoginOptions)
+async def options():
+    """Which login methods are enabled, so the login screen can show only those."""
+    return LoginOptions(
+        github=bool(GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET), demo=bool(DEMO_PASSWORD)
+    )
+
+
+@router.post("/demo", status_code=204)
+async def demo_login(request: Request, body: DemoLogin):
+    """Log in as the shared demo user with DEMO_PASSWORD."""
+    if not DEMO_PASSWORD:
+        raise HTTPException(status_code=404, detail="Demo login is not enabled.")
+    client_ip = request.client.host if request.client else "unknown"
+    if (retry_after := demo_login_limiter.hit(client_ip)) is not None:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many login attempts. Please wait a minute.",
+            headers={"Retry-After": str(int(retry_after) + 1)},
+        )
+    if not secrets.compare_digest(body.password.encode(), DEMO_PASSWORD.encode()):
+        logger.warning("Demo login refused: wrong password from %s", client_ip)
+        raise HTTPException(status_code=401, detail="Wrong demo password.")
+
+    user = await upsert_github_user(
+        github_id=DEMO_GITHUB_ID, login=DEMO_LOGIN, name="Demo user", avatar_url=None
+    )
+    logger.info("Demo login from %s", client_ip)
+    request.session.clear()  # fresh session, as after GitHub login
+    request.session["user_id"] = user.id
+    return Response(status_code=204)
 
 
 @router.get("/me", response_model=UserInfo)

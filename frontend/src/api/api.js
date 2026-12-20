@@ -26,6 +26,34 @@ export function getLoginUrl() {
 }
 
 
+// Which login methods the backend has enabled: { github: bool, demo: bool }
+export async function getLoginOptions() {
+  const response = await fetch(`${API_BASE_URL}/auth/options`);
+
+  checkResponse(response, "Failed to load login options");
+
+  return response.json();
+}
+
+
+// Log in as the shared demo user. Throws an Error whose message can be shown as is.
+export async function demoLogin(password) {
+  const response = await fetch(`${API_BASE_URL}/auth/demo`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password }),
+  });
+
+  if (response.status === 401) {
+    throw new Error("Wrong demo password.");
+  }
+  if (response.status === 429) {
+    throw new Error("Too many attempts. Please wait a minute and try again.");
+  }
+  checkResponse(response, "Demo login failed");
+}
+
+
 // Get the logged-in user, or null if not logged in
 export async function getMe() {
   const response = await fetch(`${API_BASE_URL}/auth/me`);

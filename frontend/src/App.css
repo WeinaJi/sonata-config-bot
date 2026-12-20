@@ -186,6 +186,49 @@ textarea {
   background: #4361ee;
 }
 
+.demo-login {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.auth-divider {
+  margin: 8px 0 4px;
+  color: #6b7280;
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.demo-login input {
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #d0d5dd;
+  border-radius: 7px;
+  font: inherit;
+}
+
+.demo-login button {
+  min-height: 44px;
+  border: 1px solid #1e2030;
+  border-radius: 7px;
+  background: white;
+  color: #1e2030;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.demo-login button:hover:not(:disabled) {
+  border-color: #4361ee;
+  color: #4361ee;
+}
+
+.demo-login button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* Main layout */
 
 .main {
