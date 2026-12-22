@@ -50,6 +50,9 @@ ALLOWED_GITHUB_USERS = {
 # login. Empty = demo login disabled. Everyone who logs in with it shares the same user:
 # the same session list and the same LLM rate limit.
 DEMO_PASSWORD = os.environ.get("DEMO_PASSWORD", "")
+# Optional hint shown under the demo password field. Anyone can read it (it is sent to the
+# login screen before login), so make it something only your audience can answer.
+DEMO_PASSWORD_HINT = os.environ.get("DEMO_PASSWORD_HINT", "")
 
 # Max requests per user per minute to the endpoints that call the LLM
 # (new session, chat, generate). 0 = no limit.

@@ -313,6 +313,11 @@ async function handleGenerateConfig() {
           {loginOptions.demo && (
             <form className="demo-login" onSubmit={handleDemoLogin}>
               {loginOptions.github && <div className="auth-divider">or use the demo account</div>}
+              {loginOptions.demo_hint && (
+                <p className="demo-hint">
+                  <span>Password hint:</span> {loginOptions.demo_hint}
+                </p>
+              )}
               {demoError && <p className="auth-error">{demoError}</p>}
               <input
                 type="password"

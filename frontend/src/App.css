@@ -200,6 +200,17 @@ textarea {
   text-align: center;
 }
 
+.demo-login .demo-hint {
+  margin: 0;
+  color: #6b7280;
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.demo-login .demo-hint span {
+  font-weight: 600;
+}
+
 .demo-login input {
   min-height: 44px;
   padding: 10px 12px;

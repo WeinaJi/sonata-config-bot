@@ -207,11 +207,30 @@ def demo(monkeypatch):
 
 def test_login_options_show_which_methods_are_enabled(client, monkeypatch):
     monkeypatch.setattr(auth, "DEMO_PASSWORD", "")
-    assert client.get("/auth/options").json() == {"github": True, "demo": False}
+    monkeypatch.setattr(auth, "DEMO_PASSWORD_HINT", "")
+    assert client.get("/auth/options").json() == {
+        "github": True,
+        "demo": False,
+        "demo_hint": None,
+    }
 
     monkeypatch.setattr(auth, "DEMO_PASSWORD", "let-me-in")
     monkeypatch.setattr(auth, "GITHUB_CLIENT_SECRET", "")
-    assert client.get("/auth/options").json() == {"github": False, "demo": True}
+    assert client.get("/auth/options").json() == {
+        "github": False,
+        "demo": True,
+        "demo_hint": None,
+    }
+
+
+def test_demo_password_hint_is_shown_only_while_demo_login_is_on(client, monkeypatch):
+    monkeypatch.setattr(auth, "DEMO_PASSWORD_HINT", "The venue's name")
+
+    monkeypatch.setattr(auth, "DEMO_PASSWORD", "let-me-in")
+    assert client.get("/auth/options").json()["demo_hint"] == "The venue's name"
+
+    monkeypatch.setattr(auth, "DEMO_PASSWORD", "")
+    assert client.get("/auth/options").json()["demo_hint"] is None
 
 
 @pytest.mark.usefixtures("demo")

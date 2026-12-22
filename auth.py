@@ -43,6 +43,7 @@ from pydantic import BaseModel
 from config import (
     ALLOWED_GITHUB_USERS,
     DEMO_PASSWORD,
+    DEMO_PASSWORD_HINT,
     FRONTEND_URL,
     GITHUB_CLIENT_ID,
     GITHUB_CLIENT_SECRET,
@@ -75,6 +76,7 @@ class DemoLogin(BaseModel):
 class LoginOptions(BaseModel):
     github: bool
     demo: bool
+    demo_hint: str | None = None  # shown under the demo password field
 
 
 class UserInfo(BaseModel):
@@ -212,7 +214,10 @@ async def callback(
 async def options():
     """Which login methods are enabled, so the login screen can show only those."""
     return LoginOptions(
-        github=bool(GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET), demo=bool(DEMO_PASSWORD)
+        github=bool(GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET),
+        demo=bool(DEMO_PASSWORD),
+        # Only while demo login is on, so a leftover hint doesn't hint at a disabled login
+        demo_hint=(DEMO_PASSWORD_HINT or None) if DEMO_PASSWORD else None,
     )
 
 

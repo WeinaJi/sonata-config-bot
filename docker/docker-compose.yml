@@ -18,6 +18,7 @@ services:
       SESSION_SECRET: ${SESSION_SECRET:-} # optional; without it, logins reset when the container restarts
       ALLOWED_GITHUB_USERS: ${ALLOWED_GITHUB_USERS:-} # optional; comma-separated logins, empty = anyone
       DEMO_PASSWORD: ${DEMO_PASSWORD:-} # optional; enables the shared demo login
+      DEMO_PASSWORD_HINT: ${DEMO_PASSWORD_HINT:-} # optional; shown under the password field
     volumes:
       # Keeps the RAG index across rebuilds. It is rebuilt at startup if the image has a
       # newer spec or schema than the one the index was built from (see rag.py manifest).
